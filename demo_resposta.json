@@ -1,0 +1,156 @@
+{
+  "explicacao": "O módulo calcula o valor final de pedidos. A função proc recebe preço unitário, tipo de cliente, quantidade e estado; aplica desconto conforme o tipo (e a quantidade) e soma o frete conforme o estado (premium paga 50% do frete, vip não paga). A função rel percorre uma lista de pedidos, chama proc para cada um e monta um texto com o valor de cada pedido e o total geral.",
+  "smells": [
+    {
+      "local": "proc",
+      "smell": "Função longa / alta complexidade",
+      "tecnica": "Extract Method",
+      "justificativa": "Mistura cálculo de desconto, de frete e de total em uma única função com muitos ramos."
+    },
+    {
+      "local": "proc",
+      "smell": "Código duplicado",
+      "tecnica": "Extract Method",
+      "justificativa": "A cadeia if/elif de frete por estado aparece três vezes, idêntica."
+    },
+    {
+      "local": "proc",
+      "smell": "Condicional extensa por tipo de cliente",
+      "tecnica": "Replace Conditional with Polymorphism (padrão Strategy)",
+      "justificativa": "Cada tipo de cliente tem regra própria de desconto e frete; novos tipos exigiriam editar a função. Strategy isola cada regra e permite extensão sem modificar o código existente."
+    },
+    {
+      "local": "proc / rel",
+      "smell": "Nomes pouco descritivos",
+      "tecnica": "Rename Variable/Function",
+      "justificativa": "p, t, q, e, d, f, s e i não revelam intenção."
+    },
+    {
+      "local": "proc",
+      "smell": "Números mágicos",
+      "tecnica": "Replace Magic Number with Constant",
+      "justificativa": "0.05, 0.15, 0.25, 10, 12, 15, 25 e 0.5 estão espalhados sem significado nomeado."
+    },
+    {
+      "local": "rel",
+      "smell": "Lógica repetida",
+      "tecnica": "Extract Method",
+      "justificativa": "O ramo por tipo de cliente só varia o rótulo; basta formatar a linha uma vez."
+    }
+  ],
+  "codigo_refatorado": "FRETE_POR_ESTADO = {\"SP\": 10, \"RJ\": 15, \"MG\": 12}\nFRETE_PADRAO = 25\nLIMITE_QTD_DESCONTO = 10\nDESCONTO_COMUM_ATACADO = 0.05\nDESCONTO_PREMIUM_ATACADO = 0.15\nDESCONTO_PREMIUM = 0.10\nDESCONTO_VIP = 0.25\nFATOR_FRETE_PREMIUM = 0.5\n\n\ndef calcular_frete(estado):\n    return FRETE_POR_ESTADO.get(estado, FRETE_PADRAO)\n\n\nclass PoliticaPadrao:\n    nome = \"desconhecido\"\n    fator_frete = 1.0\n\n    def desconto(self, subtotal, quantidade):\n        return 0\n\n\nclass PoliticaComum(PoliticaPadrao):\n    nome = \"comum\"\n\n    def desconto(self, subtotal, quantidade):\n        if quantidade > LIMITE_QTD_DESCONTO:\n            return subtotal * DESCONTO_COMUM_ATACADO\n        return 0\n\n\nclass PoliticaPremium(PoliticaPadrao):\n    nome = \"premium\"\n    fator_frete = FATOR_FRETE_PREMIUM\n\n    def desconto(self, subtotal, quantidade):\n        if quantidade > LIMITE_QTD_DESCONTO:\n            return subtotal * DESCONTO_PREMIUM_ATACADO\n        return subtotal * DESCONTO_PREMIUM\n\n\nclass PoliticaVip(PoliticaPadrao):\n    nome = \"vip\"\n    fator_frete = 0.0\n\n    def desconto(self, subtotal, quantidade):\n        return subtotal * DESCONTO_VIP\n\n\nPOLITICAS = {\"comum\": PoliticaComum(), \"premium\": PoliticaPremium(), \"vip\": PoliticaVip()}\n\n\ndef obter_politica(tipo_cliente):\n    return POLITICAS.get(tipo_cliente, PoliticaPadrao())\n\n\ndef calcular_total_pedido(preco, tipo_cliente, quantidade, estado):\n    politica = obter_politica(tipo_cliente)\n    subtotal = preco * quantidade\n    total = subtotal - politica.desconto(subtotal, quantidade)\n    total += calcular_frete(estado) * politica.fator_frete\n    return round(total, 2)\n\n\ndef gerar_relatorio(pedidos):\n    linhas = []\n    soma = 0\n    for preco, tipo_cliente, quantidade, estado in pedidos:\n        valor = calcular_total_pedido(preco, tipo_cliente, quantidade, estado)\n        soma += valor\n        linhas.append(f\"Cliente {obter_politica(tipo_cliente).nome} - R$ {valor}\")\n    linhas.append(f\"TOTAL: R$ {round(soma, 2)}\")\n    return \"\\n\".join(linhas)\n",
+  "casos_de_teste": [
+    {
+      "original": "proc",
+      "refatorada": "calcular_total_pedido",
+      "args": [
+        100,
+        "comum",
+        5,
+        "SP"
+      ]
+    },
+    {
+      "original": "proc",
+      "refatorada": "calcular_total_pedido",
+      "args": [
+        100,
+        "comum",
+        11,
+        "RJ"
+      ]
+    },
+    {
+      "original": "proc",
+      "refatorada": "calcular_total_pedido",
+      "args": [
+        100,
+        "comum",
+        10,
+        "MG"
+      ]
+    },
+    {
+      "original": "proc",
+      "refatorada": "calcular_total_pedido",
+      "args": [
+        50,
+        "premium",
+        10,
+        "SP"
+      ]
+    },
+    {
+      "original": "proc",
+      "refatorada": "calcular_total_pedido",
+      "args": [
+        50,
+        "premium",
+        11,
+        "BA"
+      ]
+    },
+    {
+      "original": "proc",
+      "refatorada": "calcular_total_pedido",
+      "args": [
+        80,
+        "vip",
+        3,
+        "RJ"
+      ]
+    },
+    {
+      "original": "proc",
+      "refatorada": "calcular_total_pedido",
+      "args": [
+        30,
+        "novo",
+        2,
+        "SP"
+      ]
+    },
+    {
+      "original": "proc",
+      "refatorada": "calcular_total_pedido",
+      "args": [
+        19.99,
+        "comum",
+        12,
+        "AM"
+      ]
+    },
+    {
+      "original": "rel",
+      "refatorada": "gerar_relatorio",
+      "args": [
+        [
+          [
+            100,
+            "comum",
+            5,
+            "SP"
+          ],
+          [
+            50,
+            "premium",
+            11,
+            "BA"
+          ],
+          [
+            80,
+            "vip",
+            3,
+            "RJ"
+          ],
+          [
+            30,
+            "novo",
+            2,
+            "SP"
+          ]
+        ]
+      ]
+    }
+  ]
+}
